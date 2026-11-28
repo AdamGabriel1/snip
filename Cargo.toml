@@ -1,0 +1,8 @@
+[package]
+name = "snip"
+version = "0.1.0"
+edition = "2021"
+description = "Gerenciador de snippets de comandos de terminal, com busca e confirmação antes de executar"
+license = "MIT"
+
+[dependencies]
