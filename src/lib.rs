@@ -23,7 +23,10 @@ impl Biblioteca {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
             Err(e) => return Err(e),
         };
-        Ok(Self { snippets, caminho: Some(caminho.to_path_buf()) })
+        Ok(Self {
+            snippets,
+            caminho: Some(caminho.to_path_buf()),
+        })
     }
 
     fn salvar(&self) -> io::Result<()> {
@@ -46,10 +49,15 @@ impl Biblioteca {
             return Err("nome e comando são obrigatórios".into());
         }
         if nome.contains('\t') || nome.contains('\n') || comando.contains('\n') {
-            return Err("nome não pode ter tabulação e comando não pode ter quebra de linha".into());
+            return Err(
+                "nome não pode ter tabulação e comando não pode ter quebra de linha".into(),
+            );
         }
         self.snippets.retain(|s| s.nome != nome);
-        self.snippets.push(Snippet { nome: nome.into(), comando: comando.into() });
+        self.snippets.push(Snippet {
+            nome: nome.into(),
+            comando: comando.into(),
+        });
         self.snippets.sort_by(|a, b| a.nome.cmp(&b.nome));
         self.salvar().map_err(|e| e.to_string())
     }
@@ -76,12 +84,42 @@ impl Biblioteca {
     }
 }
 
+/// Nomes de placeholders `{{nome}}` do comando, na ordem em que aparecem, sem repetir.
+pub fn placeholders(comando: &str) -> Vec<String> {
+    let mut nomes: Vec<String> = Vec::new();
+    let mut resto = comando;
+    while let Some(i) = resto.find("{{") {
+        let depois = &resto[i + 2..];
+        let Some(j) = depois.find("}}") else {
+            break;
+        };
+        let nome = depois[..j].trim();
+        if !nome.is_empty() && !nomes.iter().any(|n| n == nome) {
+            nomes.push(nome.to_string());
+        }
+        resto = &depois[j + 2..];
+    }
+    nomes
+}
+
+/// Substitui cada `{{nome}}` pelo valor informado. Placeholders sem valor ficam como estão.
+pub fn preencher(comando: &str, valores: &[(String, String)]) -> String {
+    let mut saida = comando.to_string();
+    for (nome, valor) in valores {
+        saida = saida.replace(&format!("{{{{{nome}}}}}"), valor);
+    }
+    saida
+}
+
 fn parse_linha(linha: &str) -> Option<Snippet> {
     let (nome, comando) = linha.split_once('\t')?;
     if nome.is_empty() || comando.is_empty() {
         return None;
     }
-    Some(Snippet { nome: nome.into(), comando: comando.into() })
+    Some(Snippet {
+        nome: nome.into(),
+        comando: comando.into(),
+    })
 }
 
 #[cfg(test)]
@@ -128,6 +166,26 @@ mod testes {
         b.remover("ip").unwrap();
         assert!(Biblioteca::abrir(&c).unwrap().snippets.is_empty());
         assert!(b.remover("ip").is_err());
+    }
+
+    #[test]
+    fn placeholders_sao_extraidos_sem_repetir() {
+        let p = placeholders("scp {{arquivo}} {{usuario}}@{{host}}:{{arquivo}}");
+        assert_eq!(p, vec!["arquivo", "usuario", "host"]);
+        assert!(placeholders("ls -la").is_empty());
+        assert!(placeholders("echo {{ sem fim").is_empty());
+    }
+
+    #[test]
+    fn preenche_placeholders() {
+        let valores = vec![
+            ("arquivo".to_string(), "a.txt".to_string()),
+            ("host".to_string(), "srv".to_string()),
+        ];
+        assert_eq!(
+            preencher("scp {{arquivo}} {{host}}:/tmp {{x}}", &valores),
+            "scp a.txt srv:/tmp {{x}}"
+        );
     }
 
     #[test]

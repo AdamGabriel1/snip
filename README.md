@@ -1,28 +1,46 @@
 # snip
 
-Gerenciador de snippets de comandos para o terminal. Salva comandos que você usa com frequência, busca por nome ou conteúdo e executa só depois de confirmar.
+Guarda comandos que você usa com frequência, com busca, placeholders e confirmação antes de executar. Um arquivo de texto simples, sem banco de dados.
+
+## Instalação
+
+```sh
+cargo install --path .
+```
 
 ## Uso
 
 ```sh
-cargo install --path .
-
-snip add disco "df -h"
-snip add logs journalctl -f -u meu-servico   # os argumentos depois do nome viram o comando
-snip find log
+snip add logs "journalctl -u {{servico}} -f"
+snip add enviar "scp {{arquivo}} {{usuario}}@{{host}}:/tmp"
 snip list
-snip run disco        # mostra o comando e pede [s/N]
-snip rm disco
+snip find journal
+snip show logs
+snip run enviar        # pede arquivo, usuario e host; mostra o comando; pede confirmação
+snip copy logs         # pede os valores e copia para a área de transferência
+snip edit              # abre o arquivo no seu $EDITOR
+snip rm logs
 ```
 
-Por padrão os snippets ficam em `~/.config/snip/snippets.tsv`. Use `-f arquivo` ou a variável `SNIP_FILE` para outro lugar.
+## Placeholders
 
-## Segurança
+`{{nome}}` vira uma pergunta na hora de rodar ou copiar. O mesmo nome aparecendo várias vezes pergunta uma vez só. Valores vazios não são aceitos.
 
-`snip run` executa o comando com `sh -c`. Ele mostra o texto antes e só roda com `s`. Não salve comandos que contenham senhas ou tokens.
+## Confirmação
 
-## Testes
+`run` sempre mostra o comando final e só executa com `s`. `copy` nunca executa nada: só coloca o texto na área de transferência, usando `wl-copy` (Wayland), `xclip` ou `xsel`.
+
+## Arquivo
+
+`~/.config/snip/snippets.tsv` (ou `$SNIP_FILE`, ou `-f caminho` em qualquer comando), uma linha por snippet no formato `nome<TAB>comando`. Edite à vontade com `snip edit`.
+
+## Desenvolvimento
 
 ```sh
 cargo test
+cargo clippy --all-targets -- -D warnings
 ```
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
